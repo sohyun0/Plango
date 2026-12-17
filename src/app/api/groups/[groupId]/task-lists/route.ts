@@ -8,6 +8,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gro
   try {
     const body = await req.json();
     const data = await serverFetch(`/groups/${groupId}/task-lists`, {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(body),
     });

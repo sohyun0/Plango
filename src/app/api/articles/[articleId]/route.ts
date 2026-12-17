@@ -10,7 +10,9 @@ export async function GET(
   const { articleId } = await params;
 
   try {
-    const data = await serverFetch<ArticleDetail>(`/articles/${articleId}`);
+    const data = await serverFetch<ArticleDetail>(`/articles/${articleId}`, {
+      context: "route-handler",
+    });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -35,6 +37,7 @@ export async function PATCH(
     };
 
     const data = await serverFetch(`/articles/${articleId}`, {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(payload),
     });
@@ -56,6 +59,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/articles/${articleId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);

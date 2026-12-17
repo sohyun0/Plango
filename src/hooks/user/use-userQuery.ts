@@ -1,3 +1,4 @@
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
 import getUser from "@/api/user/get-user";
 import patchUser from "@/api/user/patch-user";
 import { devConsoleError } from "@/lib/error";
@@ -10,12 +11,14 @@ import deleteUser from "@/api/user/delete-user";
 import { authQueryKeys } from "@/queryKeys/Auth";
 
 export const useUserQuery = (options?: UseQueryOptions<User | null>) => {
+  const { blocked } = useAccessTokenRefresh();
   return useQuery<User | null>({
     queryKey: authQueryKeys.user,
     queryFn: getUser,
     staleTime: 1000 * 60 * 2,
     retry: false,
     ...options,
+    enabled: blocked ? false : options?.enabled,
   });
 };
 

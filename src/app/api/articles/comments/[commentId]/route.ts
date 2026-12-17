@@ -11,6 +11,7 @@ export async function PATCH(
   try {
     const body = await req.json();
     const data = await serverFetch(`/comments/${commentId}`, {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -32,6 +33,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/comments/${commentId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);

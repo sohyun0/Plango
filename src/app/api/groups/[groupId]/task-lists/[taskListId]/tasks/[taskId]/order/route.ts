@@ -13,6 +13,7 @@ export async function PATCH(
     const data = await serverFetch(
       `/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}/order`,
       {
+        context: "route-handler",
         method: "PATCH",
         body: JSON.stringify(body),
       },

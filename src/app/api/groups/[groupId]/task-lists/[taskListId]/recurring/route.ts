@@ -11,6 +11,7 @@ export async function POST(
   try {
     const body = await req.json();
     const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}/recurring`, {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(body),
     });

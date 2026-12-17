@@ -1,3 +1,4 @@
+import { Container } from "@/components/layout";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import ReplySkeleton from "./reply-skeleton";
@@ -137,5 +138,15 @@ export function TaskDetailSkeleton() {
         <CommentsListSkeleton />
       </section>
     </>
+  );
+}
+
+/** 할 일 목록의 초기 SSR 조회와 접근 토큰 갱신이 기다리는 동안 표시합니다. */
+export function TaskListPageSkeleton() {
+  return (
+    <Container>
+      <TabsSkeleton />
+      <TaskListSkeleton />
+    </Container>
   );
 }

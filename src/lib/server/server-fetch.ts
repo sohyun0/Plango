@@ -1,89 +1,72 @@
-"use server";
-import { isNoAuthURL } from "@/lib/utils";
-import { ServerFetchError } from "./error";
+import { OPTIONAL_AUTH_GET } from "@/constants/url";
 import { notFound } from "next/navigation";
-import { getAccessToken, getRefreshToken, setAccessTokenCookie } from "./cookie";
+import { isNoAuthURL } from "@/lib/utils";
+import { refreshAccessToken } from "./auth";
+import { getAccessToken, getRefreshToken } from "./cookie";
+import { ServerFetchError, AccessTokenRefreshRequiredError } from "./error";
+
+type ServerFetchOptions = RequestInit & {
+  context?: "server-component" | "route-handler";
+};
 
 /**
- * server fetch 헬퍼 함수
- * @author sohyun
- * @param endpoint  백엔드 api url
- * @param option fetch api 옵션
+ * Server Component와 Route Handler가 공통으로 사용하는 백엔드 요청 함수입니다.
+ * 기본값은 SSR 조회입니다. 쿠키를 변경할 수 있는 Route Handler만
+ * context에 "route-handler"를 지정해 토큰 갱신과 재시도를 허용합니다.
  */
-
-type Token = string | null;
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-export const serverFetch = async <T = unknown>(
+export async function serverFetch<T = unknown>(
   endpoint: string,
-  options: RequestInit = {},
-): Promise<T> => {
-  if (!BASE_URL) {
-    throw new Error("API URL이 설정되지 않았습니다.");
-  }
+  options: ServerFetchOptions = {},
+): Promise<T> {
+  const baseURL = process.env.NEXT_PUBLIC_API_URL;
+  if (!baseURL) throw new ServerFetchError("API URL이 설정되지 않았습니다.", 500);
 
-  const refreshToken = await getRefreshToken();
-  const accessToken = await getAccessToken();
+  const { context = "server-component", ...requestOptions } = options;
+  const method = (requestOptions.method ?? "GET").toLowerCase();
+  const optionalAuth =
+    method === "get" && OPTIONAL_AUTH_GET.some(pattern => pattern.test(endpoint.split("?")[0]));
+  const requiresAuth = !optionalAuth && !isNoAuthURL(endpoint, method);
 
-  const method = (options.method || "GET").toLowerCase();
-  const noAuth = isNoAuthURL(endpoint, method);
-
-  // fetch headers 옵션이 있으면 반영
-  const headers = new Headers(options.headers);
-  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  // fetch header 조합
-  const request = async (token: Token) => {
-    // 인증이 필요한 요청 처리
-    if (!noAuth && token) {
-      headers.set("Authorization", `Bearer ${token}`);
+  const request = (accessToken: string | null) => {
+    // 재시도 때 새 토큰을 붙일 수 있도록 매 요청에서 헤더를 구성합니다.
+    const requestHeaders = new Headers(requestOptions.headers);
+    // FormData는 fetch가 boundary를 포함한 Content-Type을 지정합니다.
+    if (!(requestOptions.body instanceof FormData) && !requestHeaders.has("Content-Type")) {
+      requestHeaders.set("Content-Type", "application/json");
     }
-    const originRes = await fetch(`${BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
+    if (accessToken) {
+      requestHeaders.set("Authorization", `Bearer ${accessToken}`);
+    }
+    return fetch(`${baseURL}${endpoint}`, {
+      ...requestOptions,
+      cache: "no-store",
+      headers: requestHeaders,
     });
-    return originRes;
   };
 
-  const initialToken = noAuth ? null : accessToken;
-  const res = await request(initialToken);
+  const accessToken = requiresAuth || optionalAuth ? await getAccessToken() : null;
+  let response = await request(accessToken);
 
-  // 요청 성공
-  if (res.ok) return res.json() as T;
+  if (response.status === 401 && optionalAuth && accessToken) {
+    // 공개 글은 만료된 AT가 따라와도 토큰 갱신 없이 비로그인 조회로 이어집니다.
+    response = await request(null);
+  }
 
-  // accessToken 만료인데 refreshToken도 없음
-  if (res.status === 401 && !refreshToken)
-    throw new ServerFetchError("로그인이 필요합니다", res.status);
-
-  // accessToken만 만료시 재발급
-  if (res.status === 401 && refreshToken) {
-    try {
-      // 동적 import로 순환 참조 방지
-      const { default: getNewAccessTokenFn } = await import("@/api/auth/get-new-access-token");
-      const newAccessToken = await getNewAccessTokenFn(refreshToken);
-
-      // 새 accessToken을 쿠키에 저장
-      await setAccessTokenCookie(newAccessToken);
-
-      // 재발급된 accessToken으로 기존 요청 재시도
-      const retry = await request(newAccessToken);
-      if (!retry.ok) {
-        throw new ServerFetchError("요청 실패", retry.status);
-      }
-
-      // 토큰 재발급 성공 및 반환
-      return retry.json();
-    } catch (err) {
-      if (err instanceof ServerFetchError) throw err;
-      throw new ServerFetchError("refresh 토큰 재발급 실패", 401);
+  if (response.status === 401 && requiresAuth) {
+    if (context === "route-handler") {
+      // 새 AT를 응답 쿠키에 저장하고 원래 요청을 한 번만 다시 보냅니다.
+      response = await request(await refreshAccessToken());
+    } else if (accessToken || (await getRefreshToken())) {
+      // Server Component는 쿠키를 읽을 수만 있습니다.
+      // 이 신호를 받은 화면이 스켈레톤을 렌더링하고 브라우저에서 갱신을 시작합니다.
+      throw new AccessTokenRefreshRequiredError();
     }
   }
 
-  if (!res.ok) {
-    notFound();
-  }
-
-  throw new ServerFetchError("요청 실패", res.status);
-};
+  // 페이지 조회의 404는 Next.js의 not-found 화면으로 연결합니다.
+  // Route Handler는 상태 코드를 포함한 오류를 받아 자신의 API 응답을 만듭니다.
+  if (response.status === 404 && context === "server-component") notFound();
+  if (!response.ok) throw new ServerFetchError("요청 실패", response.status);
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}

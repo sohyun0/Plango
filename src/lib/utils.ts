@@ -219,6 +219,7 @@ export const matchPattern = (pattern: string | RegExp, url: string) => {
 
 export const isNoAuthURL = (url: string, method = "get") => {
   const apiMethod = method.toLowerCase();
+  const pathname = url.split("?")[0];
 
   // method 상관없이 인증 불필요한 URL
   if (NO_AUTH_URLS.some(publicUrl => url.startsWith(publicUrl))) {
@@ -227,7 +228,7 @@ export const isNoAuthURL = (url: string, method = "get") => {
 
   // get 요청 중 인증 불필요한 패턴
   if (apiMethod === "get") {
-    return NO_AUTH_GET.some(pattern => matchPattern(pattern, url));
+    return NO_AUTH_GET.some(pattern => matchPattern(pattern, pathname));
   }
 
   return false;

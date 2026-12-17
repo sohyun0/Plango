@@ -6,7 +6,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
   const { groupId } = await params;
 
   try {
-    const data = await serverFetch(`/groups/${groupId}`);
+    const data = await serverFetch(`/groups/${groupId}`, { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -26,6 +26,7 @@ export async function PATCH(
   try {
     const body = await req.json();
     const data = await serverFetch(`/groups/${groupId}`, {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -47,6 +48,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/groups/${groupId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);
