@@ -9,7 +9,9 @@ export async function GET(
   const { groupId, userId } = await params;
 
   try {
-    const data = await serverFetch(`/groups/${groupId}/member/${userId}`);
+    const data = await serverFetch(`/groups/${groupId}/member/${userId}`, {
+      context: "route-handler",
+    });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -28,6 +30,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/groups/${groupId}/member/${userId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);

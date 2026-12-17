@@ -13,7 +13,7 @@ export async function GET(
     const endpoint = searchParams.toString()
       ? `/groups/${groupId}/task-lists/${taskListId}?${searchParams.toString()}`
       : `/groups/${groupId}/task-lists/${taskListId}`;
-    const data = await serverFetch(endpoint);
+    const data = await serverFetch(endpoint, { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -33,6 +33,7 @@ export async function PATCH(
   try {
     const body = await req.json();
     const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}`, {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -54,6 +55,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);
