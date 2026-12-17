@@ -29,3 +29,11 @@ export class ServerFetchError extends Error {
     this.status = status;
   }
 }
+
+/** 보호된 SSR 조회에서 401을 받아 화면 안에서 세션을 갱신해야 합니다. */
+export class AccessTokenRefreshRequiredError extends ServerFetchError {
+  constructor() {
+    super("세션 갱신이 필요합니다.", 401);
+    this.name = "AccessTokenRefreshRequiredError";
+  }
+}
