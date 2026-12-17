@@ -12,12 +12,14 @@ import { getAccessToken, getRefreshToken, setAccessTokenCookie } from "./cookie"
  */
 
 type Token = string | null;
+type ServerFetchOptions = RequestInit & { context?: "server-component" | "route-handler" };
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export const serverFetch = async <T = unknown>(
   endpoint: string,
-  options: RequestInit = {},
+  requestOptions: ServerFetchOptions = {},
 ): Promise<T> => {
+  const { context, ...options } = requestOptions;
   if (!BASE_URL) {
     throw new Error("API URL이 설정되지 않았습니다.");
   }
@@ -81,7 +83,7 @@ export const serverFetch = async <T = unknown>(
     }
   }
 
-  if (!res.ok) {
+  if (!res.ok && context !== "route-handler") {
     notFound();
   }
 

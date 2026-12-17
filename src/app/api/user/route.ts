@@ -4,7 +4,7 @@ import { createErrorResponse } from "@/lib/server/error";
 
 export async function GET() {
   try {
-    const data = await serverFetch("/user");
+    const data = await serverFetch("/user", { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -19,6 +19,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const data = await serverFetch("/user", {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -35,6 +36,7 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE() {
   try {
     const data = await serverFetch("/user", {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);
