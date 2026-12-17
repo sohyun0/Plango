@@ -3,6 +3,8 @@
 import { userMemberPermission } from "@/hooks/taskList/use-tasklist";
 import { useAlert } from "@/providers/alert-provider";
 import { useUser } from "@/hooks/user/use-userQuery";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
+import { TaskListPageSkeleton } from "@/components/skeleton-ui/tasklist-skeleton";
 import { Member } from "@/types/tasklist";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
@@ -29,6 +31,7 @@ export default function TaskListProvider({
   children: React.ReactNode;
 }) {
   const { user, isPending: isUserLoading, isError } = useUser();
+  const { blocked } = useAccessTokenRefresh();
   const [memberInfo, setMemberInfo] = useState<Member | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentISOStrDate, setCurrentISOStrDate] = useState(date);
@@ -79,6 +82,8 @@ export default function TaskListProvider({
     setIsLoading(false);
   };
 
+  // 사용자 정보가 아직 반영되지 않은 상태는 조회 실패 신호가 아닙니다.
+  if (blocked && !user) return <TaskListPageSkeleton />;
   if (isUserLoading || isError || !user) return null;
 
   const isTeam = !!memberInfo;
