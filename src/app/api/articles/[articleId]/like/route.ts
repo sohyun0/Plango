@@ -11,6 +11,7 @@ export async function POST(
 
   try {
     const data = await serverFetch<ArticleDetail>(`/articles/${articleId}/like`, {
+      context: "route-handler",
       method: "POST",
     });
     return NextResponse.json(data);
@@ -31,6 +32,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch<ArticleDetail>(`/articles/${articleId}/like`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const endpoint = searchParams.toString() ? `/articles?${searchParams.toString()}` : "/articles";
-    const data = await serverFetch<ArticleListResponse>(endpoint);
+    const data = await serverFetch<ArticleListResponse>(endpoint, { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
     };
 
     const data = await serverFetch("/articles", {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(payload),
     });
