@@ -8,6 +8,8 @@ import {
 } from "./cookie";
 import { ServerFetchError } from "./error";
 
+const BACKEND_REFRESH_TIMEOUT_MS = 5_000;
+
 /** 로그인 응답의 토큰을 HttpOnly 쿠키에 저장하고 사용자 정보를 반환합니다. */
 export const createAuthResponse = async (data: AuthTokenPayload) => {
   await setTokenCookies(data.accessToken, data.refreshToken);
@@ -42,6 +44,7 @@ export async function refreshAccessToken(): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
     cache: "no-store",
+    signal: AbortSignal.timeout(BACKEND_REFRESH_TIMEOUT_MS),
   });
 
   if (!response.ok) {

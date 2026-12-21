@@ -8,6 +8,8 @@ import { TeamTitle, TodoList, TeamMember, TeamReport } from "@/components/featur
 import { useUser } from "@/hooks/user/use-userQuery";
 import { useToast } from "@/providers/toast-provider";
 import { useQuery } from "@tanstack/react-query";
+import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
 import getGroups from "@/api/team/get-groups";
 
 export default function TeamClientPages({
@@ -22,6 +24,7 @@ export default function TeamClientPages({
   const { showToast } = useToast();
 
   const { user, isPending: userLoading } = useUser();
+  const { blocked, state } = useAccessTokenRefresh();
 
   const [members, setMembers] = useState<Member[]>([]);
   const [todoLists, setTodoLists] = useState<TodoListProps>();
@@ -47,6 +50,8 @@ export default function TeamClientPages({
       setTodoLists({ groupId: groups.id, taskList: groups.taskLists });
     }
   }, [groups]);
+
+  if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
 
   if (userLoading) {
     return fallback;

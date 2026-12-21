@@ -7,6 +7,8 @@ import {
   UserPasswordChangeModal,
 } from "@/components/features/my";
 import { Container } from "@/components/layout";
+import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
 import ProfileSkeleton from "@/components/skeleton-ui/profile-skeleton";
 import { Button, Form } from "@/components/ui";
 import { useToggle } from "@/hooks";
@@ -18,6 +20,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 export default function My() {
   const { user, isPending: isUserPending, isError } = useUser();
+  const { blocked, state } = useAccessTokenRefresh();
   const { mutate, isPending: isUpdatePending } = useUserUpdateQuery();
   const { isOpen, setOpen, setClose } = useToggle();
   const { showToast } = useToast();
@@ -38,6 +41,8 @@ export default function My() {
 
     mutate(payload);
   };
+
+  if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
 
   if (isUserPending) return <ProfileSkeleton />;
 

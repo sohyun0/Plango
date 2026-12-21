@@ -15,6 +15,9 @@ import axiosInstance from "@/lib/axios";
 import { isProtectedPath } from "@/constants/url";
 import { useQueryClient } from "@tanstack/react-query";
 
+// 백엔드 발급 제한(5초)보다 길게 기다려 Next.js의 실패 응답을 받을 시간을 둡니다.
+const REFRESH_RESPONSE_TIMEOUT_MS = 8_000;
+
 type RefreshState = "idle" | "pending" | "refetched" | "failed" | "signing-out";
 
 const AccessTokenRefreshContext = createContext({
@@ -65,7 +68,11 @@ export default function AccessTokenRefreshProvider({
       setState("pending"); // 브라우저가 /api/auth/refresh 응답을 기다릴 때
 
       try {
-        const response = await fetch("/api/auth/refresh", { method: "POST", cache: "no-store" });
+        const response = await fetch("/api/auth/refresh", {
+          method: "POST",
+          cache: "no-store",
+          signal: AbortSignal.timeout(REFRESH_RESPONSE_TIMEOUT_MS),
+        });
         if (response.status === 401 || response.status === 403) {
           // 갱신 API가 쿠키를 정리했으므로 쿼리 캐시를 비우고 홈으로 이동합니다.
           signingOut.current = true;
