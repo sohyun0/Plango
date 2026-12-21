@@ -1,6 +1,5 @@
-import { OPTIONAL_AUTH_GET } from "@/constants/url";
+import { isNoAuthURL, OPTIONAL_AUTH_GET } from "@/constants/url";
 import { notFound } from "next/navigation";
-import { isNoAuthURL } from "@/lib/utils";
 import { refreshAccessToken } from "./auth";
 import { getAccessToken, getRefreshToken } from "./cookie";
 import { ServerFetchError, AccessTokenRefreshRequiredError } from "./error";
@@ -14,6 +13,7 @@ type ServerFetchOptions = RequestInit & {
  * 기본값은 SSR 조회입니다. 쿠키를 변경할 수 있는 Route Handler만
  * context에 "route-handler"를 지정해 토큰 갱신과 재시도를 허용합니다.
  */
+/** 백엔드 API를 호출하고 보호 요청의 401을 호출 위치에 따라 처리합니다. */
 export async function serverFetch<T = unknown>(
   endpoint: string,
   options: ServerFetchOptions = {},
@@ -27,46 +27,65 @@ export async function serverFetch<T = unknown>(
     method === "get" && OPTIONAL_AUTH_GET.some(pattern => pattern.test(endpoint.split("?")[0]));
   const requiresAuth = !optionalAuth && !isNoAuthURL(endpoint, method);
 
-  const request = (accessToken: string | null) => {
-    // 재시도 때 새 토큰을 붙일 수 있도록 매 요청에서 헤더를 구성합니다.
+  const request = async (accessToken: string | null) => {
+    // 재요청마다 원본 헤더에서 시작해 이전 요청에 붙인 접근 토큰이 남지 않게 합니다.
     const requestHeaders = new Headers(requestOptions.headers);
-    // FormData는 fetch가 boundary를 포함한 Content-Type을 지정합니다.
+    // FormData를 보내면 fetch가 본문에 맞는 Content-Type을 정합니다.
     if (!(requestOptions.body instanceof FormData) && !requestHeaders.has("Content-Type")) {
       requestHeaders.set("Content-Type", "application/json");
     }
     if (accessToken) {
       requestHeaders.set("Authorization", `Bearer ${accessToken}`);
     }
-    return fetch(`${baseURL}${endpoint}`, {
-      ...requestOptions,
-      cache: "no-store",
-      headers: requestHeaders,
-    });
+    try {
+      return await fetch(`${baseURL}${endpoint}`, {
+        ...requestOptions,
+        cache: "no-store",
+        headers: requestHeaders,
+      });
+    } catch (error) {
+      // SSR 연결 실패를 ServerFetchError로 바꿔 페이지가 일반 조회 실패로 처리할 수 있게 합니다.
+      if (context === "server-component" && error instanceof TypeError) {
+        throw new ServerFetchError("백엔드 요청을 완료하지 못했습니다.", 502, { cause: error });
+      }
+      throw error;
+    }
   };
 
   const accessToken = requiresAuth || optionalAuth ? await getAccessToken() : null;
   let response = await request(accessToken);
 
+  // 공개 글은 만료된 AT가 따라와도 토큰 갱신 없이 비로그인 조회로 이어집니다.
   if (response.status === 401 && optionalAuth && accessToken) {
-    // 공개 글은 만료된 AT가 따라와도 토큰 갱신 없이 비로그인 조회로 이어집니다.
     response = await request(null);
   }
 
   if (response.status === 401 && requiresAuth) {
     if (context === "route-handler") {
-      // 새 AT를 응답 쿠키에 저장하고 원래 요청을 한 번만 다시 보냅니다.
+      // 새 AT를 쿠키에 저장한 뒤, 그 토큰으로 원래 백엔드 요청을 한 번 다시 보냅니다.
       response = await request(await refreshAccessToken());
     } else if (accessToken || (await getRefreshToken())) {
-      // Server Component는 쿠키를 읽을 수만 있습니다.
-      // 이 신호를 받은 화면이 스켈레톤을 렌더링하고 브라우저에서 갱신을 시작합니다.
+      // SSR에서는 응답 쿠키를 쓸 수 없어 브라우저의 갱신 경로에 신호를 보냅니다.
+      // 접근 토큰만 남아 있어도 갱신 API가 남은 쿠키를 정리할 수 있습니다.
       throw new AccessTokenRefreshRequiredError();
     }
   }
 
-  // 페이지 조회의 404는 Next.js의 not-found 화면으로 연결합니다.
-  // Route Handler는 상태 코드를 포함한 오류를 받아 자신의 API 응답을 만듭니다.
+  // 페이지 조회의 404는 Next.js의 not-found 화면에 맡깁니다.
   if (response.status === 404 && context === "server-component") notFound();
   if (!response.ok) throw new ServerFetchError("요청 실패", response.status);
+  // 204는 본문이 없는 성공 응답입니다.
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    // SSR 응답을 읽거나 파싱하지 못해도 페이지에서는 일반 조회 실패로 처리합니다.
+    if (
+      context === "server-component" &&
+      (error instanceof TypeError || error instanceof SyntaxError)
+    ) {
+      throw new ServerFetchError("백엔드 응답을 읽을 수 없습니다.", 502, { cause: error });
+    }
+    throw error;
+  }
 }
