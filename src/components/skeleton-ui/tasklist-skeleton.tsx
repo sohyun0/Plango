@@ -141,12 +141,13 @@ export function TaskDetailSkeleton() {
   );
 }
 
-/** 할 일 목록의 초기 SSR 조회와 접근 토큰 갱신이 기다리는 동안 표시합니다. */
-export function TaskListPageSkeleton() {
-  return (
-    <Container>
-      <TabsSkeleton />
-      <TaskListSkeleton />
-    </Container>
-  );
-}
+/**
+ * 초기 SSR 조회와 토큰 갱신 대기에서 같은 모양을 쓸 수 있게 실제 화면처럼 탭과 목록을 묶습니다.
+ * 이 컴포넌트는 로딩 UI만 렌더링합니다. 갱신 호출은 인증 만료를 감지한 대기 컴포넌트에서 시작합니다.
+ */
+export const taskListPageFallback = (
+  <Container>
+    <TabsSkeleton />
+    <TaskListSkeleton />
+  </Container>
+);
