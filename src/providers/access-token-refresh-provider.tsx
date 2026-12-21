@@ -11,13 +11,14 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import axiosInstance from "@/lib/axios";
 import { isProtectedPath } from "@/constants/url";
 import { useQueryClient } from "@tanstack/react-query";
 
 type RefreshState = "idle" | "pending" | "refetched" | "failed" | "signing-out";
 
 const AccessTokenRefreshContext = createContext({
-  blocked: false,
+  blocked: false, // 브라우저의 useUserQuery()가 /api/user를 자동으로 호출해도 되는지 정하는 값
   state: "idle" as RefreshState,
   addWaitingScreen: () => () => {},
   retry: () => {},
@@ -26,13 +27,7 @@ const AccessTokenRefreshContext = createContext({
 
 export const useAccessTokenRefresh = () => useContext(AccessTokenRefreshContext);
 
-/**
- * Server Component가 보호된 조회의 401을 확인하면, 브라우저에서 새 AT를 받습니다.
- *
- * 1. 상위 사용자 정보와 화면 본문이 각각 401을 받을 수 있어 갱신 요청을 공유합니다.
- * 2. 갱신 API가 새 AT를 쿠키에 저장한 후 현재 주소의 서버 컴포넌트를 다시 조회합니다.
- * 3. 새 쿠키로 다시 조회해도 401이면 로그아웃합니다. 일시적인 연결 오류는 수동 재시도만 허용합니다.
- */
+/** 보호된 SSR 조회의 토큰 갱신을 브라우저에서 처리합니다. */
 export default function AccessTokenRefreshProvider({
   children,
   refreshRequired,
@@ -42,37 +37,39 @@ export default function AccessTokenRefreshProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  // 공개 페이지에서는 공통 헤더의 사용자 조회 실패로 본문을 중단하거나 로그아웃하지 않습니다.
-  const refreshRequiredOnProtectedPage = refreshRequired && isProtectedPath(pathname);
+  // AuthProvider의 /user 갱신 신호는 보호 경로에서만 처리합니다.
+  const refreshRequiredOnProtectedPage = refreshRequired && isProtectedPath(pathname); // 보호 페이지에서 공통 SSR 사용자 조회인 /user가 갱신 필요 신호를 보냈을 때
   const queryClient = useQueryClient();
   const [state, setState] = useState<RefreshState>("idle");
+  // AccessTokenRefreshFallback이 마운트되어 있는 화면의 수입니다.
   const [waitingScreens, setWaitingScreens] = useState(0);
-  const [isRendering, startTransition] = useTransition();
+  const [isRendering, startTransition] = useTransition(); // 	갱신 API는 성공했고, router.refresh()로 요청한 새 서버 화면을 기다릴 때
 
-  // inFlight는 네트워크 요청 중 동시 호출을, attempted는 새 SSR이 끝날 때까지의 재호출을 막습니다.
+  // inFlight는 갱신 API가 끝날 때까지, attempted는 새 SSR 결과를 확인할 때까지 중복 갱신을 막습니다.
   const inFlight = useRef(false);
   const attempted = useRef(false);
   const signingOut = useRef(false);
 
-  const goHomeAfterLogout = useCallback(() => {
+  const goHomeAfterAuthFailure = useCallback(() => {
     queryClient.clear();
-    // 다른 주소로 이동하는 경우는 인증이 최종 실패했을 때뿐입니다.
     window.location.replace("/");
   }, [queryClient]);
 
   const refresh = useCallback(
     async (manual = false) => {
+      // 버튼으로 다시 시도하면 이전 시도 기록만 건너뜁니다.
       if (signingOut.current || inFlight.current || (attempted.current && !manual)) return;
+      // 첫 호출에서 즉시 잠가 /user와 본문의 갱신 신호가 겹쳐도 한 번만 요청합니다.
       inFlight.current = true;
       attempted.current = true;
-      setState("pending");
+      setState("pending"); // 브라우저가 /api/auth/refresh 응답을 기다릴 때
 
       try {
         const response = await fetch("/api/auth/refresh", { method: "POST", cache: "no-store" });
         if (response.status === 401 || response.status === 403) {
-          // RT가 거절되면 갱신 API 응답에서 쿠키가 이미 제거됩니다.
+          // 갱신 API가 쿠키를 정리했으므로 쿼리 캐시를 비우고 홈으로 이동합니다.
           signingOut.current = true;
-          goHomeAfterLogout();
+          goHomeAfterAuthFailure();
           return;
         }
         if (!response.ok) {
@@ -80,8 +77,7 @@ export default function AccessTokenRefreshProvider({
           return;
         }
 
-        // Set-Cookie가 반영되면 현재 주소를 유지한 채 서버 컴포넌트의 결과만 다시 받습니다.
-        // 상태 변경을 같은 전환에 넣어 새 SSR 결과가 도착하기 전까지 스켈레톤을 유지합니다.
+        // 새 접근 토큰 쿠키로 현재 페이지를 다시 서버 렌더링합니다.
         startTransition(() => {
           router.refresh();
           setState("refetched");
@@ -92,55 +88,47 @@ export default function AccessTokenRefreshProvider({
         inFlight.current = false;
       }
     },
-    [goHomeAfterLogout, router],
+    [goHomeAfterAuthFailure, router],
   );
 
+  // 새 접근 토큰으로 다시 읽은 /user나 본문이 또 401이면 로그아웃합니다.
   const handleRetryUnauthorized = useCallback(async () => {
+    // 새 서버 화면이 도착한 뒤 한 곳에서만 로그아웃을 시작합니다.
     if (state !== "refetched" || isRendering || signingOut.current) return;
     signingOut.current = true;
     setState("signing-out");
 
-    // 갱신 응답은 성공했으므로 쿠키가 남아 있습니다. 로그아웃 API로 먼저 삭제합니다.
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
-      if (!response.ok) {
-        setState("failed");
-        return;
-      }
-      goHomeAfterLogout();
+      await axiosInstance.post("/auth/logout");
     } catch {
-      setState("failed");
+      // 쿠키 삭제 요청에 실패해도 현재 보호 페이지에서는 벗어납니다.
+    } finally {
+      goHomeAfterAuthFailure();
     }
-  }, [goHomeAfterLogout, isRendering, state]);
+  }, [goHomeAfterAuthFailure, isRendering, state]);
 
-  const retry = useCallback(async () => {
-    if (!signingOut.current) {
-      await refresh(true);
-      return;
-    }
-    // 최종 401 이후에 네트워크가 끊겼다면 토큰을 다시 발급하지 않고 쿠키 삭제만 재시도합니다.
-    signingOut.current = false;
-    setState("refetched");
-  }, [refresh]);
+  // 실패한 토큰 갱신을 다시 요청합니다. 새 토큰을 받으면 현재 페이지를 다시 불러옵니다.
+  const retry = useCallback(() => refresh(true), [refresh]);
 
-  // 화면의 대기 UI가 살아 있는 동안에는 헤더의 사용자 조회도 갱신 결과를 기다립니다.
+  // 본문의 SSR 조회가 갱신이 필요한 401을 받으면 대기 화면에서 이 함수를 호출합니다.
   const addWaitingScreen = useCallback(() => {
     setWaitingScreens(count => count + 1);
     void refresh();
     return () => setWaitingScreens(count => count - 1);
   }, [refresh]);
 
+  // 보호 경로에선 공통 /user 조회가 보낸 신호도 같은 refresh()로 처리합니다.
   useEffect(() => {
     if (refreshRequiredOnProtectedPage) void refresh();
   }, [refreshRequiredOnProtectedPage, refresh]);
 
   useEffect(() => {
-    // 새 SSR 결과에서도 상위 사용자 조회가 401이면, 본문에 복구 UI가 없어도 로그아웃합니다.
+    // 갱신 후 /user만 다시 401이어도 handleRetryUnauthorized()가 로그아웃을 처리합니다.
     if (refreshRequiredOnProtectedPage) void handleRetryUnauthorized();
   }, [refreshRequiredOnProtectedPage, handleRetryUnauthorized]);
 
   useEffect(() => {
-    // 새 SSR이 정상적으로 표시되면 다음 번 만료를 처리할 수 있도록 시도 기록을 초기화합니다.
+    // 남은 갱신 신호나 진행 중인 요청이 없으면 다음 401을 처리할 수 있게 초기화합니다.
     if (
       !refreshRequiredOnProtectedPage &&
       !waitingScreens &&
@@ -154,12 +142,14 @@ export default function AccessTokenRefreshProvider({
     }
   }, [refreshRequiredOnProtectedPage, waitingScreens, isRendering, state]);
 
+  // 갱신 API와 새 SSR 결과를 기다리는 동안 useUserQuery()의 별도 /api/user 호출을 막습니다.
   const active =
     refreshRequiredOnProtectedPage || waitingScreens > 0 || state === "pending" || isRendering;
   return (
     <AccessTokenRefreshContext.Provider
       value={{
         blocked: active,
+        // 서버 렌더링이 끝날 때까지 대기 화면에는 pending을 전달합니다.
         state: isRendering ? "pending" : state,
         addWaitingScreen,
         retry,
