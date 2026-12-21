@@ -1,4 +1,5 @@
-import { isNoAuthURL, OPTIONAL_AUTH_GET } from "@/constants/url";
+import { PROTECTED_BFF_DEADLINE_MS } from "@/constants/auth-timeouts";
+import { isNoAuthURL, isOptionalAuthGet } from "@/constants/url";
 import { notFound } from "next/navigation";
 import { refreshAccessToken } from "./auth";
 import { getAccessToken, getRefreshToken } from "./cookie";
@@ -23,14 +24,20 @@ export async function serverFetch<T = unknown>(
 
   const { context = "server-component", ...requestOptions } = options;
   const method = (requestOptions.method ?? "GET").toLowerCase();
-  const optionalAuth =
-    method === "get" && OPTIONAL_AUTH_GET.some(pattern => pattern.test(endpoint.split("?")[0]));
+  const optionalAuth = isOptionalAuthGet(endpoint, method);
   const requiresAuth = !optionalAuth && !isNoAuthURL(endpoint, method);
   const refreshToken = requiresAuth || optionalAuth ? await getRefreshToken() : null;
 
   // 갱신 토큰이 없는 요청은 남아 있는 접근 토큰으로 보호 API를 호출할 수 없습니다.
   if (requiresAuth && !refreshToken) {
     throw new ServerFetchError("로그인이 필요합니다.", 401);
+  }
+
+  let signal = requestOptions.signal ?? undefined;
+  if (requiresAuth && context === "route-handler") {
+    // 최초 요청과 갱신 후 재시도가 같은 종료 시점을 공유합니다.
+    const deadline = AbortSignal.timeout(PROTECTED_BFF_DEADLINE_MS);
+    signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   }
 
   const request = async (accessToken: string | null) => {
@@ -49,6 +56,7 @@ export async function serverFetch<T = unknown>(
       return await fetch(`${baseURL}${endpoint}`, {
         ...requestOptions,
         cache: "no-store",
+        signal,
         headers: requestHeaders,
       });
     } catch (error) {
@@ -71,7 +79,7 @@ export async function serverFetch<T = unknown>(
   if (response.status === 401 && requiresAuth) {
     if (context === "route-handler") {
       // 새 AT를 쿠키에 저장한 뒤, 그 토큰으로 원래 백엔드 요청을 한 번 다시 보냅니다.
-      response = await request(await refreshAccessToken());
+      response = await request(await refreshAccessToken(signal));
     } else {
       // 갱신 토큰이 있는 SSR 요청의 401은 브라우저 갱신으로 넘깁니다.
       throw new AccessTokenRefreshRequiredError();

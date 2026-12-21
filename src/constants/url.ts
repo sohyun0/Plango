@@ -15,6 +15,10 @@ export const NO_AUTH_GET: (string | RegExp)[] = [/^\/articles$/, /^\/articles\/\
 // 공개 글 상세는 비로그인으로도 조회할 수 있습니다. AT가 있을 때만 함께 보내 좋아요 상태를 받습니다.
 export const OPTIONAL_AUTH_GET = [/^\/articles\/\d+$/];
 
+export const isOptionalAuthGet = (url: string, method = "get") =>
+  method.toLowerCase() === "get" &&
+  OPTIONAL_AUTH_GET.some(pattern => pattern.test(url.split("?")[0]));
+
 // 게스트만 접근 가능한 페이지
 export const GUEST_ONLY = ["/login", "/signup", "/password"];
 

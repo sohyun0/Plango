@@ -27,7 +27,7 @@ export function isRefreshTokenRejected(error: unknown): boolean {
  * 갱신 토큰이 거절되면 쿠키를 지우고, 일시적인 연결 오류에는 기존 쿠키를 유지합니다.
  * 반환하는 토큰은 서버가 원래 백엔드 요청을 재시도할 때 사용합니다.
  */
-export async function refreshAccessToken(): Promise<string> {
+export async function refreshAccessToken(requestSignal?: AbortSignal): Promise<string> {
   const refreshToken = await getRefreshToken();
 
   if (!refreshToken) {
@@ -39,12 +39,13 @@ export async function refreshAccessToken(): Promise<string> {
   if (!baseURL) throw new ServerFetchError("API URL이 설정되지 않았습니다.", 500);
 
   // 갱신 API는 기존 AT 대신 RT를 받으므로 인증 재시도 없이 백엔드에 직접 요청합니다.
+  const refreshDeadline = AbortSignal.timeout(BACKEND_REFRESH_TIMEOUT_MS);
   const response = await fetch(`${baseURL}/auth/refresh-token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
     cache: "no-store",
-    signal: AbortSignal.timeout(BACKEND_REFRESH_TIMEOUT_MS),
+    signal: requestSignal ? AbortSignal.any([requestSignal, refreshDeadline]) : refreshDeadline,
   });
 
   if (!response.ok) {
