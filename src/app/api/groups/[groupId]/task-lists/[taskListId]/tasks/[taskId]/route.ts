@@ -9,7 +9,9 @@ export async function GET(
   const { groupId, taskListId, taskId } = await params;
 
   try {
-    const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}`);
+    const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}`, {
+      context: "route-handler",
+    });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -29,6 +31,7 @@ export async function PATCH(
   try {
     const body = await req.json();
     const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}`, {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });
@@ -50,6 +53,7 @@ export async function DELETE(
 
   try {
     const data = await serverFetch(`/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}`, {
+      context: "route-handler",
       method: "DELETE",
     });
     return NextResponse.json(data);

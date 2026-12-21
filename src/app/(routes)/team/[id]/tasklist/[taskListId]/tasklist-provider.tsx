@@ -3,6 +3,9 @@
 import { userMemberPermission } from "@/hooks/taskList/use-tasklist";
 import { useAlert } from "@/providers/alert-provider";
 import { useUser } from "@/hooks/user/use-userQuery";
+import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
+import { taskListPageFallback } from "@/components/skeleton-ui/tasklist-skeleton";
 import { Member } from "@/types/tasklist";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
@@ -29,6 +32,8 @@ export default function TaskListProvider({
   children: React.ReactNode;
 }) {
   const { user, isPending: isUserLoading, isError } = useUser();
+  // 팀 데이터가 먼저 준비돼도 상위 사용자 조회가 갱신 중일 수 있습니다.
+  const { blocked, state } = useAccessTokenRefresh();
   const [memberInfo, setMemberInfo] = useState<Member | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentISOStrDate, setCurrentISOStrDate] = useState(date);
@@ -79,6 +84,11 @@ export default function TaskListProvider({
     setIsLoading(false);
   };
 
+  if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
+
+  // 사용자 정보가 필요한 멤버 화면을 바로 그릴 수 없으므로, 갱신 및 사용자 정보 반영을 기다리는 동안 목록 스켈레톤을 표시합니다.
+  // 여기서는 이미 시작한 갱신 상태를 읽습니다. 이 로딩 분기가 새 갱신을 요청하지는 않습니다.
+  if (blocked && !user) return taskListPageFallback;
   if (isUserLoading || isError || !user) return null;
 
   const isTeam = !!memberInfo;

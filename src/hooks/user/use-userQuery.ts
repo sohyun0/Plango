@@ -1,3 +1,4 @@
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
 import getUser from "@/api/user/get-user";
 import patchUser from "@/api/user/patch-user";
 import { devConsoleError } from "@/lib/error";
@@ -10,12 +11,15 @@ import deleteUser from "@/api/user/delete-user";
 import { authQueryKeys } from "@/queryKeys/Auth";
 
 export const useUserQuery = (options?: UseQueryOptions<User | null>) => {
+  const { blocked } = useAccessTokenRefresh();
   return useQuery<User | null>({
     queryKey: authQueryKeys.user,
     queryFn: getUser,
     staleTime: 1000 * 60 * 2,
     retry: false,
     ...options,
+    // 토큰 갱신과 서버 재조회가 끝날 때까지 브라우저의 사용자 정보 자동 조회를 막습니다.
+    enabled: blocked ? false : options?.enabled,
   });
 };
 

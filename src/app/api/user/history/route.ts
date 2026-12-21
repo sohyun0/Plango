@@ -4,7 +4,7 @@ import { createErrorResponse } from "@/lib/server/error";
 
 export async function GET() {
   try {
-    const data = await serverFetch("/user/history");
+    const data = await serverFetch("/user/history", { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(

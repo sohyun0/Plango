@@ -6,7 +6,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
   const { groupId } = await params;
 
   try {
-    const data = await serverFetch(`/groups/${groupId}/invitation`);
+    const data = await serverFetch(`/groups/${groupId}/invitation`, { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(

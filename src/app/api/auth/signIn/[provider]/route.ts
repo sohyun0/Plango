@@ -13,6 +13,7 @@ export async function POST(
   try {
     const body = await req.json();
     const data = await serverFetch<AuthTokenPayload>(`/auth/signIn/${provider}`, {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(body),
     });

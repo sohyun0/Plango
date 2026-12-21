@@ -16,6 +16,7 @@ export async function DELETE(
     const data = await serverFetch(
       `/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}/recurring/${recurringId}`,
       {
+        context: "route-handler",
         method: "DELETE",
       },
     );

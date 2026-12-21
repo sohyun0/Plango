@@ -6,6 +6,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const data = await serverFetch("/user/reset-password", {
+      context: "route-handler",
       method: "PATCH",
       body: JSON.stringify(body),
     });

@@ -6,7 +6,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tas
   const { taskId } = await params;
 
   try {
-    const data = await serverFetch(`/tasks/${taskId}/comments`);
+    const data = await serverFetch(`/tasks/${taskId}/comments`, { context: "route-handler" });
     return NextResponse.json(data);
   } catch (error) {
     return createErrorResponse(
@@ -23,6 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tas
   try {
     const body = await req.json();
     const data = await serverFetch(`/tasks/${taskId}/comments`, {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(body),
     });

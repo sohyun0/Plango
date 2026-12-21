@@ -6,6 +6,7 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const res = await serverFetch("/images/upload", {
+      context: "route-handler",
       method: "POST",
       body: formData,
     });
