@@ -26,6 +26,12 @@ export async function serverFetch<T = unknown>(
   const optionalAuth =
     method === "get" && OPTIONAL_AUTH_GET.some(pattern => pattern.test(endpoint.split("?")[0]));
   const requiresAuth = !optionalAuth && !isNoAuthURL(endpoint, method);
+  const refreshToken = requiresAuth || optionalAuth ? await getRefreshToken() : null;
+
+  // 갱신 토큰이 없는 요청은 남아 있는 접근 토큰으로 보호 API를 호출할 수 없습니다.
+  if (requiresAuth && !refreshToken) {
+    throw new ServerFetchError("로그인이 필요합니다.", 401);
+  }
 
   const request = async (accessToken: string | null) => {
     // 재요청마다 원본 헤더에서 시작해 이전 요청에 붙인 접근 토큰이 남지 않게 합니다.
@@ -36,6 +42,8 @@ export async function serverFetch<T = unknown>(
     }
     if (accessToken) {
       requestHeaders.set("Authorization", `Bearer ${accessToken}`);
+    } else if (optionalAuth) {
+      requestHeaders.delete("Authorization");
     }
     try {
       return await fetch(`${baseURL}${endpoint}`, {
@@ -52,7 +60,7 @@ export async function serverFetch<T = unknown>(
     }
   };
 
-  const accessToken = requiresAuth || optionalAuth ? await getAccessToken() : null;
+  const accessToken = refreshToken ? await getAccessToken() : null;
   let response = await request(accessToken);
 
   // 공개 글은 만료된 AT가 따라와도 토큰 갱신 없이 비로그인 조회로 이어집니다.
@@ -64,9 +72,8 @@ export async function serverFetch<T = unknown>(
     if (context === "route-handler") {
       // 새 AT를 쿠키에 저장한 뒤, 그 토큰으로 원래 백엔드 요청을 한 번 다시 보냅니다.
       response = await request(await refreshAccessToken());
-    } else if (accessToken || (await getRefreshToken())) {
-      // SSR에서는 응답 쿠키를 쓸 수 없어 브라우저의 갱신 경로에 신호를 보냅니다.
-      // 접근 토큰만 남아 있어도 갱신 API가 남은 쿠키를 정리할 수 있습니다.
+    } else {
+      // 갱신 토큰이 있는 SSR 요청의 401은 브라우저 갱신으로 넘깁니다.
       throw new AccessTokenRefreshRequiredError();
     }
   }
