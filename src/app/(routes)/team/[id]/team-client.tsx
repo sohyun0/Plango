@@ -1,22 +1,23 @@
 "use client";
 import { redirect } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Container } from "@/components/layout";
 import { GetGroupsResponse, TodoListProps } from "@/types/group";
 import { Member } from "@/types/tasklist";
 import { TeamTitle, TodoList, TeamMember, TeamReport } from "@/components/features/team";
 import { useUser } from "@/hooks/user/use-userQuery";
 import { useToast } from "@/providers/toast-provider";
-import TeamSkeleton from "@/components/skeleton-ui/team-skeleton";
 import { useQuery } from "@tanstack/react-query";
 import getGroups from "@/api/team/get-groups";
 
 export default function TeamClientPages({
   groupId,
   userRole,
+  fallback,
 }: {
   groupId: number;
   userRole: string;
+  fallback: ReactNode;
 }) {
   const { showToast } = useToast();
 
@@ -48,7 +49,7 @@ export default function TeamClientPages({
   }, [groups]);
 
   if (userLoading) {
-    return <TeamSkeleton />;
+    return fallback;
   }
 
   if (!user) {
