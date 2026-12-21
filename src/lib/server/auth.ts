@@ -8,16 +8,13 @@ import {
 } from "./cookie";
 import { ServerFetchError } from "./error";
 
-/**
- * 로그인·회원가입 응답의 토큰을 HttpOnly 쿠키에 저장합니다.
- * 브라우저에는 화면에서 사용할 사용자 정보만 반환합니다.
- */
+/** 로그인 응답의 토큰을 HttpOnly 쿠키에 저장하고 사용자 정보를 반환합니다. */
 export const createAuthResponse = async (data: AuthTokenPayload) => {
   await setTokenCookies(data.accessToken, data.refreshToken);
   return NextResponse.json({ user: data.user }, { status: 200 });
 };
 
-/** 갱신 토큰이 없거나 백엔드에서 거절된 경우 다시 로그인이 필요합니다. */
+/** 갱신 요청의 401(토큰이 없거나)·403(백엔드에서 거절된 경우)은 다시 로그인이 필요한 경우입니다. */
 export function isRefreshTokenRejected(error: unknown): boolean {
   return error instanceof ServerFetchError && (error.status === 401 || error.status === 403);
 }
@@ -49,6 +46,7 @@ export async function refreshAccessToken(): Promise<string> {
 
   if (!response.ok) {
     const error = new ServerFetchError("토큰 재발급 실패", response.status);
+    // 갱신 토큰이 거절된 경우에만 쿠키를 지웁니다. 일시 오류는 재시도할 수 있게 쿠키를 남깁니다.
     if (isRefreshTokenRejected(error)) await clearTokenCookies();
     throw error;
   }
@@ -58,6 +56,7 @@ export async function refreshAccessToken(): Promise<string> {
     throw new ServerFetchError("유효하지 않은 accessToken 응답", 500);
   }
 
+  // 브라우저의 다음 요청에는 쿠키가 쓰이고, 현재 백엔드 요청을 재시도할 때는 반환값을 씁니다.
   await setAccessTokenCookie(data.accessToken);
   return data.accessToken;
 }

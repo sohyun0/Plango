@@ -18,6 +18,7 @@ export const useUserQuery = (options?: UseQueryOptions<User | null>) => {
     staleTime: 1000 * 60 * 2,
     retry: false,
     ...options,
+    // 토큰 갱신과 서버 재조회가 끝날 때까지 브라우저의 사용자 정보 자동 조회를 막습니다.
     enabled: blocked ? false : options?.enabled,
   });
 };

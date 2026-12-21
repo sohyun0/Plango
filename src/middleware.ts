@@ -8,6 +8,7 @@ import { GUEST_ONLY, isProtectedPath } from "./constants/url";
 
 export const middleware = (req: NextRequest) => {
   const { pathname } = req.nextUrl;
+  // 쿠키의 존재 확인-> 토큰이 유효한지는 백엔드 인증 응답판단
   const hasRefreshToken = Boolean(req.cookies.get("refreshToken")?.value);
   const hasAccessToken = Boolean(req.cookies.get("accessToken")?.value);
   const isGuestPath = GUEST_ONLY.includes(pathname);
@@ -18,7 +19,7 @@ export const middleware = (req: NextRequest) => {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // 남아 있는 접근 토큰이 거절되면 SSR 복구 흐름에서 만료된 세션을 정리합니다.
+  // 게스트 상태, 토큰 만료 -> 404 화면으로 처리
   if (isProtected && !hasRefreshToken && !hasAccessToken) {
     return NextResponse.rewrite(new URL("/not-found", req.url));
   }
