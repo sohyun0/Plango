@@ -1,4 +1,3 @@
-import { unstable_rethrow } from "next/navigation";
 import { AccessTokenRefreshRequiredError } from "@/lib/server/error";
 import AccessTokenRefreshProvider from "./access-token-refresh-provider";
 import type { ReactNode } from "react";
@@ -19,18 +18,20 @@ export default async function AuthProvider({ children }: AuthProviderProps) {
 
   let refreshRequired = false;
 
+  // 접근 토큰이 없어도 갱신 토큰이 있으면 /user를 조회해 갱신이 필요한지 확인합니다.
   if (accessToken || cookieStore.get("refreshToken")?.value) {
     try {
+      // fetchQuery는 getSSRUser()가 던진 갱신 신호를 아래 catch에 전달합니다.
       await queryClient.fetchQuery({
         queryKey: authQueryKeys.user,
         queryFn: getSSRUser,
-        retry: false,
+        retry: false, // 서버에서 같은 사용자 조회를 자동 재시도하지 않습니다.
       });
     } catch (error) {
-      // 목록·팀 화면은 각자의 스켈레톤을 렌더링할 수 있도록 children을 유지합니다.
-      // 헤더의 사용자 조회도 같은 갱신 요청이 끝날 때까지 기다립니다.
-      if (error instanceof AccessTokenRefreshRequiredError) refreshRequired = true;
-      else unstable_rethrow(error);
+      if (!(error instanceof AccessTokenRefreshRequiredError)) throw error;
+
+      // 갱신 필요 신호를 Provider에 넘기고, children도 렌더링해 페이지별 로딩 화면을 표시합니다.
+      refreshRequired = true;
     }
   }
 
