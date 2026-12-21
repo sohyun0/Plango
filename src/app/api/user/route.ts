@@ -35,11 +35,11 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE() {
   try {
-    const data = await serverFetch("/user", {
+    await serverFetch<void>("/user", {
       context: "route-handler",
       method: "DELETE",
     });
-    return NextResponse.json(data);
+    return new NextResponse(null, { status: 204 });
   } catch (error) {
     return createErrorResponse(
       `DELETE /api/user 오류: ${error}`,
