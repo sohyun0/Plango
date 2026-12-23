@@ -22,6 +22,9 @@ export default function HistoryListSkeleton() {
       <Skeleton borderRadius={12} height={44} width={"100%"} />
       <Skeleton borderRadius={12} height={44} width={"100%"} />
       <Skeleton borderRadius={12} height={44} width={"100%"} />
+      <Skeleton borderRadius={12} height={44} width={"100%"} />
+      <Skeleton borderRadius={12} height={44} width={"100%"} />
+      <Skeleton borderRadius={12} height={44} width={"100%"} />
     </div>
   );
 }

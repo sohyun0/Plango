@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function GET(
   req: NextRequest,
@@ -15,12 +15,12 @@ export async function GET(
       : `/articles/${articleId}/comments`;
 
     const data = await serverFetch(endpoint, { context: "route-handler" });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `GET /api/articles/${articleId}/comments 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `GET /api/articles/${articleId}/comments`,
       "댓글을 가져오는 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -38,12 +38,12 @@ export async function POST(
       method: "POST",
       body: JSON.stringify(body),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/articles/${articleId}/comments 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/articles/${articleId}/comments`,
       "댓글 작성 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

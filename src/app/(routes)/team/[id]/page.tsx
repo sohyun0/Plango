@@ -31,14 +31,13 @@ async function TeamContent({ params }: { params: Promise<{ id: string }> }) {
       if (!groupData || !isMember) {
         notFound();
       }
-      const memberList = user?.memberships?.filter(mb => mb.groupId === Number(groupId)) || [
-        { role: "ADMIN" },
-      ];
+      const membership = user.memberships?.find(member => member.groupId === groupId);
+      if (!membership) notFound();
 
       // 서버의 팀 조회 결과를 클라이언트가 쓰는 쿼리 키에 미리 넣어 hydration으로 넘깁니다.
       queryClient.setQueryData(["getGroups", groupId], groupData);
 
-      const userRole = memberList[0].role;
+      const userRole = membership.role;
 
       return (
         <HydrationBoundary state={dehydrate(queryClient)}>

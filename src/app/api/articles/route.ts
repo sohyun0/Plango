@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 import { ArticleListResponse } from "@/types/article";
 
 export async function GET(req: NextRequest) {
@@ -8,12 +8,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const endpoint = searchParams.toString() ? `/articles?${searchParams.toString()}` : "/articles";
     const data = await serverFetch<ArticleListResponse>(endpoint, { context: "route-handler" });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `GET /api/articles 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `GET /api/articles`,
       "게시글 목록을 가져오는 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -31,12 +31,12 @@ export async function POST(req: NextRequest) {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/articles 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/articles`,
       "게시글 작성 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

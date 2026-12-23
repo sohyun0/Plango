@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,12 +10,12 @@ export async function POST(req: NextRequest) {
       method: "POST",
       body: JSON.stringify(body),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/user/send-reset-password-email 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/user/send-reset-password-email`,
       "비밀번호 재설정 이메일 전송 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

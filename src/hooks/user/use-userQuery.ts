@@ -24,12 +24,13 @@ export const useUserQuery = (options?: UseQueryOptions<User | null>) => {
 };
 
 export const useUser = () => {
-  const { data: user, isPending, isError } = useUserQuery();
+  const { data: user, isPending, isError, refetch } = useUserQuery();
   return {
     user: user ?? null,
     isLoggedIn: !!user,
     isPending,
     isError,
+    refetch,
   };
 };
 
@@ -40,22 +41,9 @@ export const useUserUpdateQuery = () => {
   return useMutation({
     mutationFn: patchUser,
 
-    onMutate: async () => {
-      const prevUser = queryClient.getQueryData<User | null>(authQueryKeys.user);
-      return { prevUser };
-    },
-
     onSuccess: () => {
       showToast("프로필이 변경되었습니다.", "success");
       queryClient.invalidateQueries({ queryKey: authQueryKeys.user });
-    },
-
-    onError: (error, _payload, context) => {
-      devConsoleError(error);
-      if (context?.prevUser) {
-        queryClient.setQueryData(authQueryKeys.user, context.prevUser);
-      }
-      showToast("프로필 변경에 실패했습니다.\n 잠시 후 다시 시도해주세요", "error");
     },
   });
 };

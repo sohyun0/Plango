@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -10,12 +10,12 @@ export async function PATCH(req: NextRequest) {
       method: "PATCH",
       body: JSON.stringify(body),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `PATCH /api/user/reset-password 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `PATCH /api/user/reset-password`,
       "비밀번호 재설정 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

@@ -27,7 +27,7 @@ export const useSignInMutation = (onSuccess: AuthSuccessHandler) => {
 export const useSignUpMutation = (onSuccess: AuthSuccessHandler) => {
   return useMutation<AuthSuccessPayload, AxiosError, SignUpSchema>({
     mutationFn: postSignUp,
-    retry: 1,
+    retry: false,
     onSuccess,
   });
 };

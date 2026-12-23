@@ -1,6 +1,5 @@
 "use client";
 import cn from "@/lib/cn";
-import { devConsoleError } from "@/lib/error";
 import { ServerErrorHandler } from "@/types/api";
 import { ReactNode } from "react";
 import {
@@ -33,7 +32,11 @@ export default function Form<T extends FieldValues = FieldValues>({
   ...formOptions
 }: FormProps<T>) {
   const methods = form ?? useForm<T>(formOptions);
-  const { handleSubmit, setError } = methods;
+  const {
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = methods;
 
   const handleFormSubmit: SubmitHandler<T> = async data => {
     try {
@@ -43,8 +46,10 @@ export default function Form<T extends FieldValues = FieldValues>({
       if (onServerError) {
         onServerError(error, setError);
       } else {
-        devConsoleError(error);
-        throw error;
+        setError("root.server", {
+          type: "server",
+          message: "요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        });
       }
     }
   };
@@ -57,6 +62,11 @@ export default function Form<T extends FieldValues = FieldValues>({
         id={id}
       >
         {children}
+        {errors.root?.server?.message && (
+          <p role="alert" className="text-sm text-red-400">
+            {errors.root.server.message}
+          </p>
+        )}
       </form>
     </FormProvider>
   );

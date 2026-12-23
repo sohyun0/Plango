@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function POST(
   req: NextRequest,
@@ -15,12 +15,12 @@ export async function POST(
       method: "POST",
       body: JSON.stringify(body),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/groups/${groupId}/task-lists/${taskListId}/recurring 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/groups/${groupId}/task-lists/${taskListId}/recurring`,
       "반복 태스크 생성 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

@@ -1,4 +1,4 @@
-import { AccessTokenRefreshRequiredError } from "@/lib/server/error";
+import { AccessTokenRefreshRequiredError, ServerFetchError } from "@/lib/server/error";
 import AccessTokenRefreshProvider from "./access-token-refresh-provider";
 import type { ReactNode } from "react";
 import { getRefreshToken } from "@/lib/server/cookie";
@@ -27,10 +27,12 @@ export default async function AuthProvider({ children }: AuthProviderProps) {
         retry: false, // 서버에서 같은 사용자 조회를 자동 재시도하지 않습니다.
       });
     } catch (error) {
-      if (!(error instanceof AccessTokenRefreshRequiredError)) throw error;
-
-      // 갱신 필요 신호를 Provider에 넘기고, children도 렌더링해 페이지별 로딩 화면을 표시합니다.
-      refreshRequired = true;
+      if (error instanceof AccessTokenRefreshRequiredError) {
+        refreshRequired = true;
+      } else if (!(error instanceof ServerFetchError)) {
+        throw error;
+      }
+      // 일반 SSR 실패는 성공 캐시로 남기지 않아 브라우저에서 다시 조회할 수 있습니다.
     }
   } else {
     queryClient.setQueryData(authQueryKeys.user, null);

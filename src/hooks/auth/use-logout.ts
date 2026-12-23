@@ -1,6 +1,7 @@
 import axiosInstance from "@/lib/axios";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/providers/toast-provider";
 
 /**
  * 로그아웃 처리 훅, 필요시 메인 페이지 리다이렉트
@@ -19,6 +20,7 @@ const postLogout = async () => {
 const useLogout = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const { showToast } = useToast();
 
   const logoutMutation = useMutation<unknown, Error, LogoutOptions>({
     mutationFn: postLogout,
@@ -36,7 +38,11 @@ const useLogout = () => {
   });
 
   return (options: LogoutOptions = {}) => {
-    return logoutMutation.mutateAsync(options);
+    return logoutMutation.mutateAsync(options).catch(() => {
+      if (options.isRedirect !== false) {
+        showToast("로그아웃을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
+      }
+    });
   };
 };
 export default useLogout;

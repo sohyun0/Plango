@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 import { ArticleDetail } from "@/types/article";
 
 export async function GET(
@@ -13,12 +13,12 @@ export async function GET(
     const data = await serverFetch<ArticleDetail>(`/articles/${articleId}`, {
       context: "route-handler",
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `GET /api/articles/${articleId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `GET /api/articles/${articleId}`,
       "게시글을 가져오는 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -41,12 +41,12 @@ export async function PATCH(
       method: "PATCH",
       body: JSON.stringify(payload),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `PATCH /api/articles/${articleId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `PATCH /api/articles/${articleId}`,
       "게시글 수정 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -62,12 +62,12 @@ export async function DELETE(
       context: "route-handler",
       method: "DELETE",
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `DELETE /api/articles/${articleId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `DELETE /api/articles/${articleId}`,
       "게시글 삭제 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

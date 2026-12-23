@@ -10,6 +10,7 @@ import { useToast } from "@/providers/toast-provider";
 import { useQuery } from "@tanstack/react-query";
 import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
 import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
+import RequestError from "@/components/common/RequestError";
 import getGroups from "@/api/team/get-groups";
 
 export default function TeamClientPages({
@@ -23,7 +24,7 @@ export default function TeamClientPages({
 }) {
   const { showToast } = useToast();
 
-  const { user, isPending: userLoading } = useUser();
+  const { user, isPending: userLoading, isError: userError, refetch: refetchUser } = useUser();
   const { blocked, state } = useAccessTokenRefresh();
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -56,6 +57,11 @@ export default function TeamClientPages({
   if (userLoading) {
     return fallback;
   }
+
+  if (userError && !user)
+    return (
+      <RequestError message="사용자 정보를 불러오지 못했습니다." retry={() => void refetchUser()} />
+    );
 
   if (!user) {
     redirect("/");

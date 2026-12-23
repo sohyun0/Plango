@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function DELETE(
   _req: NextRequest,
@@ -20,12 +20,12 @@ export async function DELETE(
         method: "DELETE",
       },
     );
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `DELETE /api/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}/recurring/${recurringId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `DELETE /api/groups/${groupId}/task-lists/${taskListId}/tasks/${taskId}/recurring/${recurringId}`,
       "반복 태스크 삭제 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
