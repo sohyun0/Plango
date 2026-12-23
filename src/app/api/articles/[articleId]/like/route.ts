@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 import { ArticleDetail } from "@/types/article";
 
 export async function POST(
@@ -11,14 +11,15 @@ export async function POST(
 
   try {
     const data = await serverFetch<ArticleDetail>(`/articles/${articleId}/like`, {
+      context: "route-handler",
       method: "POST",
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/articles/${articleId}/like 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/articles/${articleId}/like`,
       "좋아요 처리 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -31,14 +32,15 @@ export async function DELETE(
 
   try {
     const data = await serverFetch<ArticleDetail>(`/articles/${articleId}/like`, {
+      context: "route-handler",
       method: "DELETE",
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `DELETE /api/articles/${articleId}/like 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `DELETE /api/articles/${articleId}/like`,
       "좋아요 취소 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

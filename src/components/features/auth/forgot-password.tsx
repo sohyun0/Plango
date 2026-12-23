@@ -21,7 +21,7 @@ export default function ForgotPassword({ isOpen, onClose }: ForgotPasswordProps)
   const handleEmailSubmit = async (data: SendEmailSchema) => {
     if (!PASSWORD_REDIRECT_URL) {
       devConsoleError("PASSWORD_REDIRECT_URL을 설정해주세요");
-      return;
+      throw new Error("비밀번호 재설정 주소가 설정되지 않았습니다.");
     }
 
     const payload: UserSendResetPasswordEmail = {

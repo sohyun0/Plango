@@ -14,6 +14,7 @@ import IcProfile from "@/assets/icons/ic-image-circle.svg";
 import IcEdit from "@/assets/icons/ic-pencil-border.svg";
 import { devConsoleError } from "@/lib/error";
 import { useToast } from "@/providers/toast-provider";
+import RequestError from "@/components/common/RequestError";
 import TeamEditSkeleton from "@/components/skeleton-ui/team-edit-skeleton";
 import { authQueryKeys } from "@/queryKeys/Auth";
 
@@ -24,7 +25,7 @@ export default function TeamEditPagae() {
   const { showToast } = useToast();
   const groupId = Number(param.id);
 
-  const { isPending, data } = useQuery<GetGroupsResponse, Error>({
+  const { isPending, isError, data, refetch } = useQuery<GetGroupsResponse, Error>({
     queryKey: ["getGroups", groupId],
     queryFn: () => getGroups(groupId),
   });
@@ -73,8 +74,9 @@ export default function TeamEditPagae() {
     },
   });
 
-  if (!data) return <TeamEditSkeleton />;
-  if (isPending) return <TeamEditSkeleton />;
+  if (isError && !data)
+    return <RequestError message="팀 정보를 불러오지 못했습니다." retry={() => void refetch()} />;
+  if (isPending || !data) return <TeamEditSkeleton />;
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

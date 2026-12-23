@@ -1,32 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GUEST_ONLY, PROTECTED_PATHS } from "./constants/url";
+import { GUEST_ONLY, isProtectedPath } from "./constants/url";
 
 /**
  * 라우팅 보호 미들웨어
  * @author sohyun
  */
 
-//prefix 기준으로 인증이 필요한 라우팅 보호
-const isProtectedPath = (path: string) => {
-  return PROTECTED_PATHS.some(prefix => path.startsWith(prefix));
-};
-
 export const middleware = (req: NextRequest) => {
   const { pathname } = req.nextUrl;
-  const isAuth = Boolean(req.cookies.get("refreshToken")?.value);
+  // 쿠키의 존재 확인-> 토큰이 유효한지는 백엔드 인증 응답판단
+  const hasRefreshToken = Boolean(req.cookies.get("refreshToken")?.value);
   const isGuestPath = GUEST_ONLY.includes(pathname);
   const isProtected = isProtectedPath(pathname);
 
   // 로그인 상태
-  if (isAuth && isGuestPath) {
+  if (hasRefreshToken && isGuestPath) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // 게스트 상태
-  if (!isAuth) {
-    if (isProtected) return NextResponse.rewrite(new URL("/not-found", req.url));
-
-    return NextResponse.next();
+  // 로그아웃 뒤 접근 토큰만 남은 요청도 비로그인으로 처리합니다.
+  if (isProtected && !hasRefreshToken) {
+    return NextResponse.rewrite(new URL("/not-found", req.url));
   }
 
   return NextResponse.next();

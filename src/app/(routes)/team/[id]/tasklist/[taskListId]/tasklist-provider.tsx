@@ -3,6 +3,10 @@
 import { userMemberPermission } from "@/hooks/taskList/use-tasklist";
 import { useAlert } from "@/providers/alert-provider";
 import { useUser } from "@/hooks/user/use-userQuery";
+import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
+import RequestError from "@/components/common/RequestError";
+import { taskListPageFallback } from "@/components/skeleton-ui/tasklist-skeleton";
 import { Member } from "@/types/tasklist";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
@@ -28,7 +32,9 @@ export default function TaskListProvider({
   date: string;
   children: React.ReactNode;
 }) {
-  const { user, isPending: isUserLoading, isError } = useUser();
+  const { user, isPending: isUserLoading, isError, refetch: refetchUser } = useUser();
+  // 팀 데이터가 먼저 준비돼도 상위 사용자 조회가 갱신 중일 수 있습니다.
+  const { blocked, state } = useAccessTokenRefresh();
   const [memberInfo, setMemberInfo] = useState<Member | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentISOStrDate, setCurrentISOStrDate] = useState(date);
@@ -60,6 +66,7 @@ export default function TaskListProvider({
     data,
     refetch,
     isLoading: queryLoading,
+    isError: memberError,
   } = userMemberPermission({
     groupId,
     userId: user?.id,
@@ -77,9 +84,29 @@ export default function TaskListProvider({
     const result = await refetch();
     setMemberInfo(result.data ?? null);
     setIsLoading(false);
+    if (result.isError) throw result.error;
   };
 
-  if (isUserLoading || isError || !user) return null;
+  if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
+
+  // 사용자 정보가 필요한 멤버 화면을 바로 그릴 수 없으므로, 갱신 및 사용자 정보 반영을 기다리는 동안 목록 스켈레톤을 표시합니다.
+  // 여기서는 이미 시작한 갱신 상태를 읽습니다. 이 로딩 분기가 새 갱신을 요청하지는 않습니다.
+  if (blocked && !user) return taskListPageFallback;
+  if (isUserLoading) return taskListPageFallback;
+  if (isError && !user)
+    return (
+      <RequestError message="사용자 정보를 불러오지 못했습니다." retry={() => void refetchUser()} />
+    );
+  if (!user)
+    return (
+      <p role="status" className="p-6 text-center">
+        할 일 목록을 보려면 로그인해 주세요.
+      </p>
+    );
+  if (memberError && !data)
+    return (
+      <RequestError message="팀 멤버 정보를 불러오지 못했습니다." retry={() => void refetch()} />
+    );
 
   const isTeam = !!memberInfo;
 

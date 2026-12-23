@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteErrorResponse } from "@/lib/server/error";
 import { createAuthResponse } from "@/lib/server/auth";
 import type { AuthTokenPayload } from "@/types/auth";
 
@@ -13,15 +13,16 @@ export async function POST(
   try {
     const body = await req.json();
     const data = await serverFetch<AuthTokenPayload>(`/auth/signIn/${provider}`, {
+      context: "route-handler",
       method: "POST",
       body: JSON.stringify(body),
     });
-    return createAuthResponse(data);
+    return await createAuthResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `POST /api/auth/signIn/${provider} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `POST /api/auth/signIn/${provider}`,
       "소셜 로그인 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

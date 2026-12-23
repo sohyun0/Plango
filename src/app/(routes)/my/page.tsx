@@ -7,6 +7,8 @@ import {
   UserPasswordChangeModal,
 } from "@/components/features/my";
 import { Container } from "@/components/layout";
+import AccessTokenRefreshError from "@/components/common/AccessTokenRefresh/access-token-refresh-error";
+import { useAccessTokenRefresh } from "@/providers/access-token-refresh-provider";
 import ProfileSkeleton from "@/components/skeleton-ui/profile-skeleton";
 import { Button, Form } from "@/components/ui";
 import { useToggle } from "@/hooks";
@@ -18,7 +20,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 export default function My() {
   const { user, isPending: isUserPending, isError } = useUser();
-  const { mutate, isPending: isUpdatePending } = useUserUpdateQuery();
+  const { blocked, state } = useAccessTokenRefresh();
+  const { mutateAsync, isPending: isUpdatePending } = useUserUpdateQuery();
   const { isOpen, setOpen, setClose } = useToggle();
   const { showToast } = useToast();
 
@@ -34,10 +37,10 @@ export default function My() {
     if (Object.keys(payload).length === 0) {
       return showToast("변경된 내용이 없습니다.", "error");
     }
-    console.log(payload);
-
-    mutate(payload);
+    await mutateAsync(payload);
   };
+
+  if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
 
   if (isUserPending) return <ProfileSkeleton />;
 

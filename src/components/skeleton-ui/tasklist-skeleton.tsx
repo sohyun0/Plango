@@ -1,3 +1,4 @@
+import { Container } from "@/components/layout";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import ReplySkeleton from "./reply-skeleton";
@@ -139,3 +140,14 @@ export function TaskDetailSkeleton() {
     </>
   );
 }
+
+/**
+ * 초기 SSR 조회와 토큰 갱신 대기에서 같은 모양을 쓸 수 있게 실제 화면처럼 탭과 목록을 묶습니다.
+ * 이 컴포넌트는 로딩 UI만 렌더링합니다. 갱신 호출은 인증 만료를 감지한 대기 컴포넌트에서 시작합니다.
+ */
+export const taskListPageFallback = (
+  <Container>
+    <TabsSkeleton />
+    <TaskListSkeleton />
+  </Container>
+);

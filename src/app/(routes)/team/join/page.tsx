@@ -50,8 +50,12 @@ export default function TeamJoinPage() {
     onError: error => {
       devConsoleError(error);
       if (axios.isAxiosError(error)) {
-        if (error.response?.status === 400) {
-          showToast(error.response?.data.message, "error");
+        if (
+          error.response?.status === 400 &&
+          typeof error.response.data?.message === "string" &&
+          error.response.data.message.trim()
+        ) {
+          showToast(error.response.data.message, "error");
           return;
         }
       }

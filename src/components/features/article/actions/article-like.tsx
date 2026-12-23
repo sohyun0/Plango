@@ -3,6 +3,7 @@
 import postArticleLike from "@/api/article/post-article-like";
 import deleteArticleLike from "@/api/article/delete-article-like";
 import { useState } from "react";
+import { useToast } from "@/providers/toast-provider";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/user/use-userQuery";
@@ -13,6 +14,7 @@ import { ArticleDetail, ArticleLikeProps } from "@/types/article";
 
 export default function ArticleLike({ articleId, className, initialData }: ArticleLikeProps) {
   const { isLoggedIn } = useUser();
+  const { showToast } = useToast();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -46,6 +48,7 @@ export default function ArticleLike({ articleId, className, initialData }: Artic
       return { prevData };
     },
     onError: (_err, _userAction, context) => {
+      showToast("좋아요 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
       if (context?.prevData) {
         queryClient.setQueryData<ArticleDetail>(["getArticleDetail", articleId], context.prevData);
       }
