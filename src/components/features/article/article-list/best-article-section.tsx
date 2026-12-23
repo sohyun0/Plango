@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import RequestError from "@/components/common/RequestError";
 import getArticles from "@/api/article/get-articles";
 import { useResponsive } from "@/hooks/use-responsive";
 import { Card } from "@/components/ui";
@@ -15,7 +16,12 @@ export default function BestArticleSection({ showTitle = true }: { showTitle?: b
   const { isMobile, isTablet } = useResponsive();
   const [mounted, setMounted] = useState(false);
 
-  const { data: articles = [], isPending } = useQuery<Article[], Error>({
+  const {
+    data: articles = [],
+    isPending,
+    isError,
+    refetch,
+  } = useQuery<Article[], Error>({
     queryKey: ["getArticles"],
     queryFn: () => getArticles({ page: 1, pageSize: 3, orderBy: "like" }).then(res => res.list),
     staleTime: 300000,
@@ -45,7 +51,13 @@ export default function BestArticleSection({ showTitle = true }: { showTitle?: b
               variant="secondary"
             />
           ))}
-        {!isPending && articles.length === 0 && <ArticleListEmpty />}
+        {isError && articles.length === 0 && (
+          <RequestError
+            message="베스트 게시글을 불러오지 못했습니다."
+            retry={() => void refetch()}
+          />
+        )}
+        {!isPending && !isError && articles.length === 0 && <ArticleListEmpty />}
         {!isPending &&
           articles.length > 0 &&
           articles.slice(0, showCount).map(article => (

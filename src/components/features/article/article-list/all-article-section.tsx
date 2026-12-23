@@ -2,6 +2,7 @@
 import { useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
+import RequestError from "@/components/common/RequestError";
 import getArticles from "@/api/article/get-articles";
 import deleteArticle from "@/api/article/delete-article";
 import { useMutation } from "@tanstack/react-query";
@@ -39,10 +40,16 @@ export default function AllArticleSection() {
   const debouncedOrderBy = useDebouncedValue(orderBy, DEBOUNCE_DELAY);
   const debouncedQuery = useDebouncedValue(searchQuery, DEBOUNCE_DELAY);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } = useInfiniteQuery<
-    Article[],
-    Error
-  >({
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isPending,
+    isError,
+    isFetchNextPageError,
+    refetch,
+  } = useInfiniteQuery<Article[], Error>({
     queryKey: ["getArticles", debouncedOrderBy, debouncedQuery],
     queryFn: ({ pageParam = 1 }) =>
       getArticles({
@@ -62,7 +69,7 @@ export default function AllArticleSection() {
 
   const ObserverRef = useInfiniteObserver({
     onIntersect: fetchNextPage,
-    isEnabled: !!hasNextPage && !isFetchingNextPage,
+    isEnabled: !!hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
   });
 
   const setQueryParams = (newOrderBy: OrderByType) => {
@@ -127,7 +134,16 @@ export default function AllArticleSection() {
       </div>
       <ListSectionContent gridType={!isPending && articles.length === 0 ? "none" : "all"}>
         {isPending && Array.from({ length: PAGE_SIZE }).map((_, i) => <CardSkeleton key={i} />)}
-        {!isPending && articles.length === 0 && searchQuery && (
+        {isError && articles.length === 0 && (
+          <RequestError message="게시글을 불러오지 못했습니다." retry={() => void refetch()} />
+        )}
+        {isFetchNextPageError && articles.length > 0 && (
+          <RequestError
+            message="다음 게시글을 불러오지 못했습니다."
+            retry={() => void fetchNextPage()}
+          />
+        )}
+        {!isPending && !isError && articles.length === 0 && searchQuery && (
           <ArticleListEmpty>
             <div className="text-body-l text-gray-500">
               <b className="text-gray-200">'{searchQuery}'</b> 에 대한 검색 결과가 없습니다
