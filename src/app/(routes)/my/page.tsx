@@ -21,7 +21,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 export default function My() {
   const { user, isPending: isUserPending, isError } = useUser();
   const { blocked, state } = useAccessTokenRefresh();
-  const { mutate, isPending: isUpdatePending } = useUserUpdateQuery();
+  const { mutateAsync, isPending: isUpdatePending } = useUserUpdateQuery();
   const { isOpen, setOpen, setClose } = useToggle();
   const { showToast } = useToast();
 
@@ -37,9 +37,7 @@ export default function My() {
     if (Object.keys(payload).length === 0) {
       return showToast("변경된 내용이 없습니다.", "error");
     }
-    console.log(payload);
-
-    mutate(payload);
+    await mutateAsync(payload);
   };
 
   if (blocked && state === "failed" && !user) return <AccessTokenRefreshError />;
