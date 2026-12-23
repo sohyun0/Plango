@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { serverFetch } from "@/lib/server/server-fetch";
-import { createErrorResponse } from "@/lib/server/error";
+import { createRouteDataResponse, createRouteErrorResponse } from "@/lib/server/error";
 
 export async function PATCH(
   req: NextRequest,
@@ -15,12 +15,12 @@ export async function PATCH(
       method: "PATCH",
       body: JSON.stringify(body),
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `PATCH /api/articles/comments/${commentId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `PATCH /api/articles/comments/${commentId}`,
       "댓글 수정 중 오류가 발생했습니다.",
-      500,
     );
   }
 }
@@ -36,12 +36,12 @@ export async function DELETE(
       context: "route-handler",
       method: "DELETE",
     });
-    return NextResponse.json(data);
+    return createRouteDataResponse(data);
   } catch (error) {
-    return createErrorResponse(
-      `DELETE /api/articles/comments/${commentId} 오류: ${error}`,
+    return createRouteErrorResponse(
+      error,
+      `DELETE /api/articles/comments/${commentId}`,
       "댓글 삭제 중 오류가 발생했습니다.",
-      500,
     );
   }
 }

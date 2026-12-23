@@ -88,7 +88,11 @@ export async function serverFetch<T = unknown>(
 
   // 페이지 조회의 404는 Next.js의 not-found 화면에 맡깁니다.
   if (response.status === 404 && context === "server-component") notFound();
-  if (!response.ok) throw new ServerFetchError("요청 실패", response.status);
+  if (!response.ok) {
+    const error = new ServerFetchError("요청 실패", response.status);
+    error.response = response;
+    throw error;
+  }
   // 204는 본문이 없는 성공 응답입니다.
   if (response.status === 204) return undefined as T;
   try {
